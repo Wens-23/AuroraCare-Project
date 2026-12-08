@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabase';
 import { ALL_SLOTS, generateSlotsBetween } from '../../../lib/slots';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
@@ -45,7 +47,7 @@ export async function GET(req) {
       .eq('providerId', providerId)
       .eq('date', date)
       .eq('status', 'Upcoming');
-      
+
     if (error) {
       console.error('Error fetching bookings for availability:', error);
       return NextResponse.json({ error: error.message }, { status: 500 });
