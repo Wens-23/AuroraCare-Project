@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS public.doctors (
     fee NUMERIC,
     rating NUMERIC,
     image TEXT,
+    password TEXT,
     "availableFrom" TEXT DEFAULT '09:00 AM',
     "availableTo" TEXT DEFAULT '05:00 PM',
     "availableDays" TEXT DEFAULT 'Monday,Tuesday,Wednesday,Thursday,Friday'
@@ -57,6 +58,7 @@ CREATE TABLE IF NOT EXISTS public.caretakers (
     rate TEXT,
     rating NUMERIC,
     image TEXT,
+    password TEXT,
     "availableFrom" TEXT DEFAULT '09:00 AM',
     "availableTo" TEXT DEFAULT '05:00 PM',
     "availableDays" TEXT DEFAULT 'Monday,Tuesday,Wednesday,Thursday,Friday'
@@ -105,7 +107,8 @@ CREATE TABLE IF NOT EXISTS public."providerApplications" (
     availability TEXT,
     status TEXT,
     "submittedAt" TEXT,
-    "reviewedAt" TEXT
+    "reviewedAt" TEXT,
+    password TEXT
 );
 
 CREATE TABLE IF NOT EXISTS public.notifications (

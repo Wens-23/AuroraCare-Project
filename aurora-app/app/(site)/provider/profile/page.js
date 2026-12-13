@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useAuth, useToast } from '../../../providers';
-import { TIME_OPTIONS } from '../../../../lib/slots';
+import { useRouter } from 'next/navigation';
+import { useProviderAuth, useToast } from '../../../providers';
+import { TIME_OPTIONS, normalizeTimeOption } from '../../../../lib/slots';
 
 const DAYS_OF_WEEK = [
   'Monday',
@@ -20,17 +21,15 @@ function initials(name = '') {
 }
 
 export default function ProviderProfilePage() {
-  const { user } = useAuth();
+  const { provider: authProvider, providerLoading, refreshProvider, logoutProvider } = useProviderAuth();
+  const router = useRouter();
   const toast = useToast();
 
-  const [providers, setProviders] = useState([]);
-  const [selectedId, setSelectedId] = useState('');
   const [provider, setProvider] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Form state
   const [form, setForm] = useState({
     name: '',
     kind: 'Doctor',
@@ -40,38 +39,49 @@ export default function ProviderProfilePage() {
     feeOrRate: '',
     exp: '',
     desc: '',
-    availableFrom: '09:00 AM',
-    availableTo: '05:00 PM',
+    availableFrom: '9:00 AM',
+    availableTo: '5:00 PM',
     availableDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
   });
 
-  async function loadProvider(id = '') {
+  useEffect(() => {
+    if (!providerLoading && !authProvider) {
+      router.replace('/provider/login');
+    }
+  }, [providerLoading, authProvider, router]);
+
+  function hydrateForm(p) {
+    const days = p.availableDays
+      ? p.availableDays.split(',').map((d) => d.trim()).filter(Boolean)
+      : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+
+    setForm({
+      name: p.name || '',
+      kind: p.kind || (p.role ? 'Caretaker' : 'Doctor'),
+      specialtyOrRole: p.specialty || p.role || '',
+      email: p.email || '',
+      phone: p.phone || '',
+      feeOrRate: p.fee || p.rate || '100',
+      exp: p.exp || 'Experienced Clinician',
+      desc: p.desc || '',
+      availableFrom: normalizeTimeOption(p.availableFrom) || '9:00 AM',
+      availableTo: normalizeTimeOption(p.availableTo) || '5:00 PM',
+      availableDays: days,
+    });
+  }
+
+  async function loadMyProfile() {
     setLoading(true);
     try {
-      const url = id ? `/api/provider/profile?id=${id}` : '/api/provider/profile';
-      const res = await fetch(url);
+      const res = await fetch('/api/provider/profile', { cache: 'no-store' });
+      if (res.status === 401) {
+        router.replace('/provider/login');
+        return;
+      }
       const data = await res.json();
-      if (data.allProviders) setProviders(data.allProviders);
       if (data.provider) {
         setProvider(data.provider);
-        setSelectedId(data.provider.id);
-        const days = data.provider.availableDays
-          ? data.provider.availableDays.split(',').map((d) => d.trim())
-          : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-
-        setForm({
-          name: data.provider.name || '',
-          kind: data.provider.kind || (data.provider.role ? 'Caretaker' : 'Doctor'),
-          specialtyOrRole: data.provider.specialty || data.provider.role || '',
-          email: data.provider.email || '',
-          phone: data.provider.phone || '',
-          feeOrRate: data.provider.fee || data.provider.rate || '100',
-          exp: data.provider.exp || 'Experienced Clinician',
-          desc: data.provider.desc || '',
-          availableFrom: data.provider.availableFrom || '09:00 AM',
-          availableTo: data.provider.availableTo || '05:00 PM',
-          availableDays: days,
-        });
+        hydrateForm(data.provider);
       }
     } catch (err) {
       console.error('Failed to load provider profile:', err);
@@ -82,13 +92,10 @@ export default function ProviderProfilePage() {
   }
 
   useEffect(() => {
-    loadProvider();
-  }, []);
-
-  function handleProviderChange(newId) {
-    setSelectedId(newId);
-    loadProvider(newId);
-  }
+    if (authProvider) {
+      loadMyProfile();
+    }
+  }, [authProvider]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleInputChange(e) {
     const { name, value } = e.target;
@@ -108,8 +115,8 @@ export default function ProviderProfilePage() {
     if (!isEditing) return;
     setForm((prev) => ({
       ...prev,
-      availableFrom: from,
-      availableTo: to,
+      availableFrom: normalizeTimeOption(from),
+      availableTo: normalizeTimeOption(to),
     }));
   }
 
@@ -127,8 +134,6 @@ export default function ProviderProfilePage() {
     setSaving(true);
     try {
       const payload = {
-        id: provider.id,
-        kind: provider.kind || (provider.role ? 'Caretaker' : 'Doctor'),
         name: form.name,
         specialty: form.specialtyOrRole,
         role: form.specialtyOrRole,
@@ -158,12 +163,12 @@ export default function ProviderProfilePage() {
       if (data.warning) {
         toast(data.warning, 'ok');
       } else {
-        toast('Provider profile & availability updated successfully!', 'ok');
+        toast('Your profile & availability slots have been updated!', 'ok');
       }
       setProvider(data.provider);
+      hydrateForm(data.provider);
       setIsEditing(false);
-      // Reload provider list to refresh cached hours
-      loadProvider(provider.id);
+      await refreshProvider();
     } catch (err) {
       console.error('Save failed:', err);
       toast('Error saving profile changes', 'bad');
@@ -173,32 +178,20 @@ export default function ProviderProfilePage() {
   }
 
   function handleCancelEdit() {
-    if (provider) {
-      const days = provider.availableDays
-        ? provider.availableDays.split(',').map((d) => d.trim())
-        : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-
-      setForm({
-        name: provider.name || '',
-        kind: provider.kind || (provider.role ? 'Caretaker' : 'Doctor'),
-        specialtyOrRole: provider.specialty || provider.role || '',
-        email: provider.email || '',
-        phone: provider.phone || '',
-        feeOrRate: provider.fee || provider.rate || '100',
-        exp: provider.exp || '',
-        desc: provider.desc || '',
-        availableFrom: provider.availableFrom || '09:00 AM',
-        availableTo: provider.availableTo || '05:00 PM',
-        availableDays: days,
-      });
-    }
+    if (provider) hydrateForm(provider);
     setIsEditing(false);
   }
 
-  if (loading) {
+  async function handleLogout() {
+    await logoutProvider();
+    toast('Signed out of Provider Portal', 'ok');
+    router.push('/provider/login');
+  }
+
+  if (providerLoading || !authProvider || loading) {
     return (
       <div className="bg-[#faf7ee] min-h-[calc(100vh-120px)] py-12 flex items-center justify-center">
-        <p className="text-[#5f665e] font-semibold">Loading Provider Profile…</p>
+        <p className="text-[#5f665e] font-semibold">Loading Your Provider Profile…</p>
       </div>
     );
   }
@@ -207,10 +200,10 @@ export default function ProviderProfilePage() {
     return (
       <div className="bg-[#faf7ee] min-h-[calc(100vh-120px)] py-12">
         <div className="max-w-[800px] mx-auto px-6 text-center">
-          <h2 className="text-2xl font-extrabold text-[#121412] mb-2">No Service Provider Found</h2>
-          <p className="text-sm text-[#5f665e] mb-4">Please submit an application or add a clinician from the Admin Dashboard.</p>
-          <Link href="/provider-register" className="btn btn-primary btn-sm">
-            Join as Service Provider &rarr;
+          <h2 className="text-2xl font-extrabold text-[#121412] mb-2">Provider Account Not Found</h2>
+          <p className="text-sm text-[#5f665e] mb-4">Please sign in again with your verified provider credentials.</p>
+          <Link href="/provider/login" className="btn btn-primary btn-sm">
+            Go to Provider Login &rarr;
           </Link>
         </div>
       </div>
@@ -221,38 +214,36 @@ export default function ProviderProfilePage() {
 
   return (
     <div className="bg-[#faf7ee] min-h-[calc(100vh-120px)] py-8">
-      <div className="max-w-[1100px] mx-auto px-6 lg:px-8">
-        {/* Navigation Breadcrumb & Provider Switcher */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 mb-6 border-b border-[#e6e1d4]">
+      <div className="max-w-[1160px] mx-auto px-6 lg:px-8">
+        {/* Top Portal Header with Navigation Tabs */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 mb-6 border-b border-[#e6e1d4]">
           <div>
             <div className="text-xs text-[#5f665e] font-semibold mb-1">
-              <Link href="/" className="text-[#1e5e3a] hover:underline">Home</Link> › Provider Portal › Service Provider Profile
+              <Link href="/" className="text-[#1e5e3a] hover:underline">Home</Link> › Provider Portal › My Profile &amp; Slots
             </div>
-            <h1 className="text-[28px] sm:text-[34px] font-extrabold text-[#121412] tracking-tight">
-              Clinician &amp; Service Provider Profile
+            <h1 className="text-[26px] sm:text-[32px] font-extrabold text-[#121412] tracking-tight">
+              My Clinician Profile &amp; Availability
             </h1>
             <p className="text-xs text-[#5f665e] mt-0.5">
-              Manage your personal practice credentials and customize your available patient booking time slots.
+              Private workspace for <b>{provider.name}</b>. Only your own details and patient booking slots are managed here.
             </p>
           </div>
 
-          {/* Quick Clinician Switcher */}
-          {providers.length > 1 && (
-            <div className="flex items-center gap-2 bg-white border border-[#e6e1d4] px-3 py-1.5 rounded-xl shadow-card">
-              <span className="text-xs font-bold text-[#5f665e]">Switch Profile:</span>
-              <select
-                value={selectedId}
-                onChange={(e) => handleProviderChange(e.target.value)}
-                className="text-xs font-bold text-[#1e5e3a] bg-transparent outline-none cursor-pointer"
-              >
-                {providers.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.kind}: {p.specialty})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link href="/provider/dashboard" className="btn btn-outline btn-sm font-bold">
+              👥 Booked Patients
+            </Link>
+            <Link href="/provider/profile" className="btn btn-primary btn-sm font-bold">
+              🕒 My Profile &amp; Slots
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="btn btn-ghost btn-sm text-[#c93b32] hover:bg-[#fdf2f1] font-bold"
+            >
+              🚪 Sign Out
+            </button>
+          </div>
         </div>
 
         {/* Profile Card Header */}
@@ -362,7 +353,7 @@ export default function ProviderProfilePage() {
               </div>
 
               <div className="field">
-                <label className="text-xs font-bold text-[#5f665e]">Contact Email (for Google Meet / Reminders)</label>
+                <label className="text-xs font-bold text-[#5f665e]">Contact Email (Login &amp; Reminders)</label>
                 <input
                   name="email"
                   type="email"
@@ -416,7 +407,7 @@ export default function ProviderProfilePage() {
           </div>
         </div>
 
-        {/* Section 2: Service Availability Time Box (The Core Requested Feature) */}
+        {/* Section 2: Service Availability Time Box */}
         <div className="bg-white border-2 border-[#1e5e3a] rounded-2xl p-6 sm:p-7 shadow-card mb-8 relative overflow-hidden">
           <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#e6e1d4] flex-wrap gap-2">
             <div>
@@ -431,27 +422,26 @@ export default function ProviderProfilePage() {
               </p>
             </div>
 
-            {/* Quick Shift Presets */}
             {isEditing && (
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-xs text-[#5f665e] font-bold mr-1">Quick Presets:</span>
                 <button
                   type="button"
-                  onClick={() => applyPreset('12:00 PM', '04:00 PM')}
+                  onClick={() => applyPreset('12:00 PM', '4:00 PM')}
                   className="text-xs font-bold bg-[#faf7ee] hover:bg-[#ebf5ee] hover:text-[#1e5e3a] border border-[#e6e1d4] px-2.5 py-1 rounded-lg transition"
                 >
                   ⚡ 12:00 PM – 4:00 PM
                 </button>
                 <button
                   type="button"
-                  onClick={() => applyPreset('09:00 AM', '01:00 PM')}
+                  onClick={() => applyPreset('9:00 AM', '1:00 PM')}
                   className="text-xs font-bold bg-[#faf7ee] hover:bg-[#ebf5ee] hover:text-[#1e5e3a] border border-[#e6e1d4] px-2.5 py-1 rounded-lg transition"
                 >
                   🌅 Morning (9 AM – 1 PM)
                 </button>
                 <button
                   type="button"
-                  onClick={() => applyPreset('09:00 AM', '05:00 PM')}
+                  onClick={() => applyPreset('9:00 AM', '5:00 PM')}
                   className="text-xs font-bold bg-[#faf7ee] hover:bg-[#ebf5ee] hover:text-[#1e5e3a] border border-[#e6e1d4] px-2.5 py-1 rounded-lg transition"
                 >
                   📅 Full Day (9 AM – 5 PM)
@@ -461,7 +451,6 @@ export default function ProviderProfilePage() {
           </div>
 
           <div className="grid md:grid-cols-2 gap-6 items-start">
-            {/* Start and End Time selectors */}
             <div className="bg-[#faf7ee] border border-[#e6e1d4] rounded-xl p-5">
               <h4 className="text-xs font-bold text-[#121412] uppercase tracking-wide mb-3 flex items-center gap-1.5">
                 <span>🕒</span> Daily Working Hours Range
@@ -507,7 +496,6 @@ export default function ProviderProfilePage() {
                 </div>
               </div>
 
-              {/* Working Days Checkboxes */}
               <div>
                 <label className="block text-xs font-bold text-[#5f665e] mb-2">
                   Working Days of the Week
@@ -542,7 +530,6 @@ export default function ProviderProfilePage() {
               </div>
             </div>
 
-            {/* Live Patient Booking Slot Preview Box */}
             <div className="bg-[#ebf5ee] border border-[#d2ecd9] rounded-xl p-5">
               <h4 className="text-xs font-extrabold text-[#1e5e3a] uppercase tracking-wide mb-2 flex items-center gap-1.5">
                 <span>👁️</span> Patient Booking Preview
@@ -557,25 +544,18 @@ export default function ProviderProfilePage() {
                 </div>
                 <div className="flex flex-wrap gap-1.5 max-h-[140px] overflow-y-auto">
                   {(() => {
-                    const startMin = (() => {
-                      const m = form.availableFrom.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-                      if (!m) return 720;
+                    const parseMin = (str) => {
+                      const m = (str || '').match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+                      if (!m) return null;
                       let h = parseInt(m[1], 10);
                       const min = parseInt(m[2], 10);
                       if (m[3].toUpperCase() === 'AM' && h === 12) h = 0;
                       if (m[3].toUpperCase() === 'PM' && h !== 12) h += 12;
                       return h * 60 + min;
-                    })();
+                    };
 
-                    const endMin = (() => {
-                      const m = form.availableTo.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-                      if (!m) return 960;
-                      let h = parseInt(m[1], 10);
-                      const min = parseInt(m[2], 10);
-                      if (m[3].toUpperCase() === 'AM' && h === 12) h = 0;
-                      if (m[3].toUpperCase() === 'PM' && h !== 12) h += 12;
-                      return h * 60 + min;
-                    })();
+                    const startMin = parseMin(form.availableFrom) ?? 540;
+                    const endMin = parseMin(form.availableTo) ?? 1020;
 
                     if (startMin >= endMin) {
                       return (
@@ -623,20 +603,15 @@ export default function ProviderProfilePage() {
           </div>
         </div>
 
-        {/* Quick Link to Test Patient Booking */}
         <div className="flex items-center justify-between bg-white border border-[#e6e1d4] rounded-xl p-4 shadow-card">
           <div className="text-xs text-[#5f665e]">
-            Want to test how patients see your customized consultation slots?
+            Want to see patients who booked your customized slots?
           </div>
-          <Link
-            href={isDoctor ? '/doctors' : '/caretakers'}
-            className="btn btn-outline btn-sm font-bold text-xs"
-          >
-            Open Patient Booking Directory &rarr;
+          <Link href="/provider/dashboard" className="btn btn-outline btn-sm font-bold text-xs">
+            View Booked Patients &rarr;
           </Link>
         </div>
       </div>
     </div>
   );
 }
-

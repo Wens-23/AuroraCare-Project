@@ -10,6 +10,7 @@ export default function ProviderRegisterPage() {
   const [msg, setMsg] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [availability, setAvailability] = useState([]);
+  const [showPassword, setShowPassword] = useState(false);
   const toast = useToast();
 
   function toggleAvailability(v) {
@@ -20,6 +21,7 @@ export default function ProviderRegisterPage() {
     e.preventDefault();
     setMsg(null);
     const form = e.target;
+    const password = form.password.value;
     const payload = {
       fullName: form.fullName.value.trim(),
       email: form.email.value.trim(),
@@ -27,8 +29,20 @@ export default function ProviderRegisterPage() {
       field: form.field.value,
       specialty: form.specialty.value.trim(),
       quals: form.quals.value.trim(),
+      password,
       availability,
     };
+
+    if (!payload.fullName || !payload.email || !payload.phone || !payload.field) {
+      setMsg({ kind: 'bad', text: 'Name, email, phone, and clinical discipline are required.' });
+      return;
+    }
+
+    if (!password || password.length < 6) {
+      setMsg({ kind: 'bad', text: 'Please create a portal password of at least 6 characters.' });
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch('/api/provider-applications', {
@@ -36,7 +50,7 @@ export default function ProviderRegisterPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      
+
       let data = {};
       const contentType = res.headers.get('content-type') || '';
       if (contentType.includes('application/json')) {
@@ -51,7 +65,11 @@ export default function ProviderRegisterPage() {
         setMsg({ kind: 'bad', text: data.error || 'Something went wrong.' });
         return;
       }
-      setMsg({ kind: 'ok', text: 'Application submitted! Our clinical team will verify your license details and follow up by email.' });
+      setMsg({
+        kind: 'ok',
+        text: 'Application submitted! Once our clinical team verifies your credentials, sign in to the Provider Portal using your email and password.',
+      });
+      toast('Provider application submitted!', 'ok');
       form.reset();
       setAvailability([]);
     } catch (err) {
@@ -99,7 +117,7 @@ export default function ProviderRegisterPage() {
             </div>
             <div className="flex items-center gap-2.5">
               <span className="text-[#9ee86f] font-bold text-sm">✓</span>
-              <span><b>Guaranteed Timely Compensation:</b> Automated client billing and weekly direct deposits.</span>
+              <span><b>Dedicated Provider Portal:</b> View your booked patients and manage your slots anytime.</span>
             </div>
           </div>
         </div>
@@ -168,6 +186,30 @@ export default function ProviderRegisterPage() {
               />
             </div>
 
+            <div className="field mb-3.5">
+              <label>Provider Portal Password</label>
+              <div className="relative">
+                <input
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Create a password (min. 6 characters)"
+                  minLength={6}
+                  required
+                  className="pr-16"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#1e5e3a] hover:underline"
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+              <span className="text-[11px] text-[#5f665e] block mt-1">
+                Once verified, use your email and this password to sign in to the Provider Portal and view your booked patients.
+              </span>
+            </div>
+
             <div className="field mb-5">
               <label>Preferred Availability</label>
               <div className="flex gap-2 flex-wrap mt-1">
@@ -205,6 +247,13 @@ export default function ProviderRegisterPage() {
               </button>
             </div>
           </form>
+
+          <div className="mt-5 pt-4 border-t border-[#e6e1d4] text-center text-[12.5px] text-[#5f665e]">
+            Already verified?{' '}
+            <Link href="/provider/login" className="text-[#1e5e3a] font-bold hover:underline">
+              Sign in to Provider Portal →
+            </Link>
+          </div>
         </div>
       </div>
     </div>

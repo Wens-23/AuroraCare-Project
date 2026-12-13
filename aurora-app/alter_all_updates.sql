@@ -9,16 +9,19 @@ ALTER TABLE public."providerApplications" ADD COLUMN IF NOT EXISTS "fullName" TE
 ALTER TABLE public."providerApplications" ADD COLUMN IF NOT EXISTS "quals" TEXT;
 ALTER TABLE public."providerApplications" ADD COLUMN IF NOT EXISTS "submittedAt" TEXT;
 ALTER TABLE public."providerApplications" ADD COLUMN IF NOT EXISTS "reviewedAt" TEXT;
+ALTER TABLE public."providerApplications" ADD COLUMN IF NOT EXISTS password TEXT;
 
--- 2. Doctor Availability Hours
+-- 2. Doctor Availability Hours & Portal Password
 ALTER TABLE public.doctors ADD COLUMN IF NOT EXISTS "availableFrom" TEXT DEFAULT '09:00 AM';
 ALTER TABLE public.doctors ADD COLUMN IF NOT EXISTS "availableTo" TEXT DEFAULT '05:00 PM';
 ALTER TABLE public.doctors ADD COLUMN IF NOT EXISTS "availableDays" TEXT DEFAULT 'Monday,Tuesday,Wednesday,Thursday,Friday';
+ALTER TABLE public.doctors ADD COLUMN IF NOT EXISTS password TEXT;
 
--- 3. Caretaker / Nurse Availability Hours
+-- 3. Caretaker / Nurse Availability Hours & Portal Password
 ALTER TABLE public.caretakers ADD COLUMN IF NOT EXISTS "availableFrom" TEXT DEFAULT '09:00 AM';
 ALTER TABLE public.caretakers ADD COLUMN IF NOT EXISTS "availableTo" TEXT DEFAULT '05:00 PM';
 ALTER TABLE public.caretakers ADD COLUMN IF NOT EXISTS "availableDays" TEXT DEFAULT 'Monday,Tuesday,Wednesday,Thursday,Friday';
+ALTER TABLE public.caretakers ADD COLUMN IF NOT EXISTS password TEXT;
 
 -- 4. Google Meet & Reminder Automation columns
 ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS "meetUrl" TEXT;

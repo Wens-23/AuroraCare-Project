@@ -1,54 +1,42 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../../lib/supabase';
-import { getSessionUser, getSessionAdmin } from '../../../../lib/auth';
+import { getSessionProvider } from '../../../../lib/auth';
+import { normalizeTimeOption } from '../../../../lib/slots';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
+export const revalidate = 0;
+
+function sanitizeProvider(row, kind) {
+  if (!row) return null;
+  const { password: _pw, ...rest } = row;
+  return {
+    ...rest,
+    kind,
+    availableFrom: normalizeTimeOption(rest.availableFrom) || '9:00 AM',
+    availableTo: normalizeTimeOption(rest.availableTo) || '5:00 PM',
+  };
+}
 
 export async function GET(req) {
   try {
-    const { searchParams } = new URL(req.url);
-    const requestedId = searchParams.get('id');
-    const session = getSessionUser(req);
-    const admin = getSessionAdmin(req);
-
-    // Fetch all doctors and caretakers
-    const [docsRes, ctsRes] = await Promise.all([
-      supabase.from('doctors').select('*'),
-      supabase.from('caretakers').select('*'),
-    ]);
-
-    const doctors = docsRes.data || [];
-    const caretakers = ctsRes.data || [];
-    const allProviders = [
-      ...doctors.map((d) => ({ ...d, kind: 'Doctor' })),
-      ...caretakers.map((c) => ({ ...c, kind: 'Caretaker' })),
-    ];
-
-    let currentProvider = null;
-
-    if (requestedId) {
-      currentProvider = allProviders.find((p) => p.id === requestedId);
-    } else if (session?.email) {
-      // Auto-detect by logged-in user email
-      currentProvider = allProviders.find((p) => (p.email || '').toLowerCase() === session.email.toLowerCase());
+    const session = getSessionProvider(req);
+    if (!session) {
+      return NextResponse.json({ error: 'Provider sign in required.' }, { status: 401 });
     }
 
-    // Default to the first provider if none matched so the user can immediately test and edit
-    if (!currentProvider && allProviders.length > 0) {
-      currentProvider = allProviders[0];
+    const tableName = session.kind === 'Doctor' ? 'doctors' : 'caretakers';
+    const { data, error } = await supabase.from(tableName).select('*').eq('id', session.id);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (!data || data.length === 0) {
+      return NextResponse.json({ error: 'Provider account not found.' }, { status: 404 });
     }
 
     return NextResponse.json({
-      provider: currentProvider,
-      allProviders: allProviders.map((p) => ({
-        id: p.id,
-        name: p.name,
-        kind: p.kind,
-        specialty: p.specialty || p.role || '',
-        email: p.email || '',
-        availableFrom: p.availableFrom || '09:00 AM',
-        availableTo: p.availableTo || '05:00 PM',
-      })),
+      provider: sanitizeProvider(data[0], session.kind),
     });
   } catch (err) {
     console.error('Provider profile GET error:', err);
@@ -58,10 +46,13 @@ export async function GET(req) {
 
 export async function PUT(req) {
   try {
+    const session = getSessionProvider(req);
+    if (!session) {
+      return NextResponse.json({ error: 'Provider sign in required.' }, { status: 401 });
+    }
+
     const body = await req.json();
     const {
-      id,
-      kind,
       name,
       specialty,
       role,
@@ -76,21 +67,21 @@ export async function PUT(req) {
       availableDays,
     } = body;
 
-    if (!id || !kind) {
-      return NextResponse.json({ error: 'Provider ID and kind (Doctor/Caretaker) are required.' }, { status: 400 });
-    }
-
+    const id = session.id;
+    const kind = session.kind;
     const tableName = kind === 'Doctor' ? 'doctors' : 'caretakers';
 
     const updates = {
-      name: name?.trim() || '',
+      name: name?.trim() || session.name || '',
       phone: phone?.trim() || '',
-      email: email?.trim() || '',
+      email: (email?.trim() || session.email || '').toLowerCase(),
       desc: desc?.trim() || '',
       exp: exp?.trim() || '',
-      availableFrom: availableFrom || '09:00 AM',
-      availableTo: availableTo || '05:00 PM',
-      availableDays: Array.isArray(availableDays) ? availableDays.join(',') : (availableDays || 'Monday,Tuesday,Wednesday,Thursday,Friday'),
+      availableFrom: normalizeTimeOption(availableFrom) || '9:00 AM',
+      availableTo: normalizeTimeOption(availableTo) || '5:00 PM',
+      availableDays: Array.isArray(availableDays)
+        ? availableDays.join(',')
+        : (availableDays || 'Monday,Tuesday,Wednesday,Thursday,Friday'),
     };
 
     if (kind === 'Doctor') {
@@ -107,7 +98,6 @@ export async function PUT(req) {
       .eq('id', id)
       .select('*');
 
-    // If custom availability columns do not exist in the database yet, fallback to saving core fields
     if (error && error.message && error.message.includes('column')) {
       console.warn(`Column missing in ${tableName}, retrying update with core fields:`, error.message);
       const coreUpdates = {
@@ -128,8 +118,8 @@ export async function PUT(req) {
       if (!retry.error) {
         return NextResponse.json({
           success: true,
-          provider: retry.data && retry.data[0] ? { ...retry.data[0], kind, availableFrom: updates.availableFrom, availableTo: updates.availableTo } : { id, ...coreUpdates, kind },
-          warning: 'Saved core details! To persist custom availability hours, remember to run supabase_schema.sql in Supabase.',
+          provider: sanitizeProvider(retry.data?.[0] || { id, ...coreUpdates, availableFrom: updates.availableFrom, availableTo: updates.availableTo }, kind),
+          warning: 'Saved core details! Run alter_all_updates.sql in Supabase to persist custom availability hours.',
         });
       }
       error = retry.error;
@@ -142,7 +132,7 @@ export async function PUT(req) {
 
     return NextResponse.json({
       success: true,
-      provider: updated && updated[0] ? { ...updated[0], kind } : { id, ...updates, kind },
+      provider: sanitizeProvider(updated?.[0] || { id, ...updates }, kind),
     });
   } catch (err) {
     console.error('Provider profile PUT error:', err);
@@ -153,4 +143,3 @@ export async function PUT(req) {
 export async function POST(req) {
   return PUT(req);
 }
-

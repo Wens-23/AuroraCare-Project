@@ -236,11 +236,19 @@ export default function LoginPage() {
             </>
           )}
 
-          <div className="mt-6 pt-4 border-t border-[#e6e1d4] text-center text-[12.5px] text-[#5f665e]">
-            Administrator?{' '}
-            <Link href="/admin/login" className="text-[#1e5e3a] font-bold hover:underline">
-              Sign in to Admin Portal →
-            </Link>
+          <div className="mt-6 pt-4 border-t border-[#e6e1d4] space-y-2 text-center text-[12.5px] text-[#5f665e]">
+            <div>
+              Healthcare Provider?{' '}
+              <Link href="/provider/login" className="text-[#1e5e3a] font-bold hover:underline">
+                Sign in to Provider Portal →
+              </Link>
+            </div>
+            <div>
+              Administrator?{' '}
+              <Link href="/admin/login" className="text-[#1e5e3a] font-bold hover:underline">
+                Sign in to Admin Portal →
+              </Link>
+            </div>
           </div>
         </div>
       </div>

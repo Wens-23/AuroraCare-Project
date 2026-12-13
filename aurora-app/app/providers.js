@@ -46,20 +46,36 @@ export function ToastProvider({ children }) {
   );
 }
 
-/* ---------------- Auth context ---------------- */
-const AuthContext = createContext({ user: null, loading: true, refresh: async () => {}, logout: async () => {} });
+/* ---------------- Auth context (Patient + Provider) ---------------- */
+const AuthContext = createContext({
+  user: null,
+  loading: true,
+  refresh: async () => {},
+  logout: async () => {},
+  provider: null,
+  providerLoading: true,
+  refreshProvider: async () => {},
+  logoutProvider: async () => {},
+});
 
 export function useAuth() {
   return useContext(AuthContext);
 }
 
+export function useProviderAuth() {
+  const { provider, providerLoading, refreshProvider, logoutProvider } = useContext(AuthContext);
+  return { provider, providerLoading, refreshProvider, logoutProvider };
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [provider, setProvider] = useState(null);
+  const [providerLoading, setProviderLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch('/api/auth/me');
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
       const data = await res.json();
       setUser(data.user);
     } catch {
@@ -69,17 +85,48 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const refreshProvider = useCallback(async () => {
+    try {
+      const res = await fetch('/api/provider/me', { cache: 'no-store' });
+      const data = await res.json();
+      setProvider(data.provider || null);
+    } catch {
+      setProvider(null);
+    } finally {
+      setProviderLoading(false);
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
     setUser(null);
   }, []);
 
+  const logoutProvider = useCallback(async () => {
+    await fetch('/api/provider/logout', { method: 'POST' });
+    setProvider(null);
+  }, []);
+
   useEffect(() => {
     refresh();
-  }, [refresh]);
+    refreshProvider();
+  }, [refresh, refreshProvider]);
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, refresh, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        setUser,
+        loading,
+        refresh,
+        logout,
+        provider,
+        setProvider,
+        providerLoading,
+        refreshProvider,
+        logoutProvider,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -11,6 +11,7 @@ export default function BookingFlow({ kind, provider, onClose }) {
   const [step, setStep] = useState('details'); // details -> payment -> confirmed
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [slots, setSlots] = useState([]);
+  const [providerHours, setProviderHours] = useState(null);
   const [loadingSlots, setLoadingSlots] = useState(true);
   const [dayNotice, setDayNotice] = useState(null);
   const [periodFilter, setPeriodFilter] = useState('All times');
@@ -45,9 +46,13 @@ export default function BookingFlow({ kind, provider, onClose }) {
     setTime(null);
     setDayNotice(null);
     try {
-      const res = await fetch(`/api/availability?providerId=${provider.id}&date=${d}`);
+      const res = await fetch(
+        `/api/availability?providerId=${encodeURIComponent(provider.id)}&date=${encodeURIComponent(d)}&_t=${Date.now()}`,
+        { cache: 'no-store' }
+      );
       const data = await res.json();
       setSlots(data.slots || []);
+      setProviderHours(data.providerHours || null);
       if (data.message) setDayNotice(data.message);
     } catch (err) {
       console.error('Availability fetch failed:', err);
@@ -56,7 +61,7 @@ export default function BookingFlow({ kind, provider, onClose }) {
     }
   }
 
-  useEffect(() => { loadAvailability(date); }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadAvailability(date); }, [date, provider.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visibleSlots = periodFilter === 'All times' ? slots : slots.filter((s) => s.period === periodFilter);
 
@@ -140,7 +145,14 @@ export default function BookingFlow({ kind, provider, onClose }) {
           )}
 
           <div className="field mb-4">
-            <label>Available Time Slot</label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="!mb-0">Available Time Slot</label>
+              {providerHours && (
+                <span className="text-[11px] font-bold text-[#1e5e3a] bg-[#ebf5ee] border border-[#d2ecd9] px-2 py-0.5 rounded-full">
+                  Hours: {providerHours.from} – {providerHours.to}
+                </span>
+              )}
+            </div>
             <div className="flex gap-1.5 flex-wrap mb-3">
               {PERIOD_FILTERS.map((p) => (
                 <button
@@ -187,8 +199,8 @@ export default function BookingFlow({ kind, provider, onClose }) {
                         (isBooked
                           ? 'bg-[#faf7ee] text-[#a4a9a2] line-through cursor-not-allowed border-[#e6e1d4]'
                           : isSelected
-                          ? 'bg-[#1e5e3a] text-white border-[#1e5e3a]'
-                          : 'bg-white text-[#121412] border-[#e6e1d4] hover:border-[#1e5e3a]')
+                            ? 'bg-[#1e5e3a] text-white border-[#1e5e3a]'
+                            : 'bg-white text-[#121412] border-[#e6e1d4] hover:border-[#1e5e3a]')
                       }
                     >
                       {s.time}

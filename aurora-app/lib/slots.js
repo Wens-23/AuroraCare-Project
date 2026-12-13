@@ -84,6 +84,47 @@ export function generateDaySlots() {
   return slots;
 }
 
+export function normalizeTimeOption(str) {
+  const mins = parseTimeToMinutes(str);
+  if (mins === null) return str || '';
+  return to12h(Math.floor(mins / 60), mins % 60);
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export function getDayNameFromDateStr(dateStr) {
+  if (!dateStr) return null;
+  const parts = dateStr.split('-').map((n) => parseInt(n, 10));
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const [year, month, day] = parts;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return Number.isNaN(dt.getTime()) ? null : WEEKDAYS[dt.getUTCDay()];
+}
+
+export function getProviderSlotsForDate(provider, dateStr) {
+  if (provider && provider.availableDays && dateStr) {
+    const dayName = getDayNameFromDateStr(dateStr);
+    if (dayName) {
+      const allowedDays = provider.availableDays
+        .split(',')
+        .map((d) => d.trim().toLowerCase())
+        .filter(Boolean);
+      if (allowedDays.length > 0 && !allowedDays.includes(dayName.toLowerCase())) {
+        return {
+          slots: [],
+          unavailableReason: `${provider.name || 'Provider'} is not available on ${dayName}s.`,
+        };
+      }
+    }
+  }
+
+  const baseSlots = (provider && provider.availableFrom && provider.availableTo)
+    ? generateSlotsBetween(provider.availableFrom, provider.availableTo)
+    : ALL_SLOTS;
+
+  return { slots: baseSlots, unavailableReason: null };
+}
+
 export const ALL_SLOTS = generateDaySlots();
 
 // Standard 30-minute time intervals across the day for dropdowns

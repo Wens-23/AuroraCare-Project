@@ -2,8 +2,12 @@ import { NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabase';
 import { getSessionUser, getSessionAdmin } from '../../../lib/auth';
 import { bookingEmails } from '../../../lib/mailer';
-import { computeSlotTimestamps } from '../../../lib/slots';
+import { computeSlotTimestamps, getProviderSlotsForDate } from '../../../lib/slots';
 import { createGoogleMeetLink } from '../../../lib/googleMeet';
+
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
+export const revalidate = 0;
 
 export async function GET(req) {
   const user = getSessionUser(req);
@@ -38,7 +42,18 @@ export async function POST(req) {
   if (providerErr || !providers || providers.length === 0) {
     return NextResponse.json({ error: 'Provider not found.' }, { status: 404 });
   }
-  const provider = providers[0];
+  const { password: _pw, ...provider } = providers[0];
+
+  const { slots: allowedSlots, unavailableReason } = getProviderSlotsForDate(provider, date);
+  if (unavailableReason) {
+    return NextResponse.json({ error: unavailableReason }, { status: 400 });
+  }
+  if (!allowedSlots.some((s) => s.time === time)) {
+    return NextResponse.json(
+      { error: `Selected time (${time}) is outside ${provider.name}'s configured availability hours.` },
+      { status: 400 }
+    );
+  }
 
   const { data: users } = await supabase.from('users').select('*').eq('id', user.id);
   const patientRecord = (users && users[0]) || user;

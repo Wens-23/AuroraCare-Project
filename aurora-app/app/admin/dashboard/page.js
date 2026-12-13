@@ -299,6 +299,9 @@ function StatsTab({ stats, onGoToApplications }) {
 function DoctorsTab({ doctors, onAdded, onRemove, toast }) {
   const [msg, setMsg] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pwTarget, setPwTarget] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -309,6 +312,7 @@ function DoctorsTab({ doctors, onAdded, onRemove, toast }) {
       specialty: form.specialty.value.trim(),
       phone: form.phone.value.trim(),
       email: form.email.value.trim(),
+      password: form.password.value,
       fee: form.fee.value,
       desc: form.bio.value.trim(),
     };
@@ -322,6 +326,29 @@ function DoctorsTab({ doctors, onAdded, onRemove, toast }) {
       onAdded();
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function savePortalPassword() {
+    if (!pwTarget) return;
+    setSavingPw(true);
+    try {
+      const res = await fetch(`/api/doctors/${pwTarget.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast(data.error || 'Failed to update password', 'bad');
+        return;
+      }
+      toast(`Portal password updated for ${pwTarget.name}`, 'ok');
+      setPwTarget(null);
+      setNewPassword('');
+      onAdded();
+    } finally {
+      setSavingPw(false);
     }
   }
 
@@ -339,7 +366,10 @@ function DoctorsTab({ doctors, onAdded, onRemove, toast }) {
             <div className="field"><label>Phone Number</label><input name="phone" type="tel" placeholder="+1 (555) 000-0000" /></div>
             <div className="field"><label>Consultation Fee ($)</label><input name="fee" type="number" placeholder="150" /></div>
           </div>
-          <div className="field mb-3.5"><label>Email (optional — used to notify the doctor of new bookings)</label><input name="email" type="email" placeholder="jane.doe@clinic.com" /></div>
+          <div className="grid grid-cols-2 gap-3 mb-3.5">
+            <div className="field"><label>Email (used for portal login &amp; alerts)</label><input name="email" type="email" placeholder="jane.doe@clinic.com" /></div>
+            <div className="field"><label>Portal Password (optional, min 6 chars)</label><input name="password" type="password" placeholder="••••••" /></div>
+          </div>
           <div className="field mb-3.5"><label>Short Bio</label><input name="bio" placeholder="Focus area and approach..." /></div>
           <button className="btn btn-teal" disabled={submitting}>{submitting ? 'Adding…' : '+ Add Doctor'}</button>
         </form>
@@ -349,26 +379,61 @@ function DoctorsTab({ doctors, onAdded, onRemove, toast }) {
         <table className="w-full border-collapse">
           <thead>
             <tr className="text-left text-[11.5px] uppercase tracking-wide text-muted bg-bg">
-              <th className="p-3">Name</th><th className="p-3">Specialty</th><th className="p-3">Phone</th><th className="p-3">Fee</th><th className="p-3"></th>
+              <th className="p-3">Name</th><th className="p-3">Specialty</th><th className="p-3">Email</th><th className="p-3">Fee</th><th className="p-3">Portal Access</th><th className="p-3"></th>
             </tr>
           </thead>
           <tbody>
             {doctors.map((d) => (
               <tr key={d.id} className="border-b border-border text-[13.5px]">
-                <td className="p-3">{d.name}</td><td className="p-3">{d.specialty}</td><td className="p-3">{d.phone}</td><td className="p-3">${d.fee}</td>
-                <td className="p-3"><button className="btn btn-danger btn-sm" onClick={() => onRemove(d.id)}>Remove</button></td>
+                <td className="p-3">{d.name}</td><td className="p-3">{d.specialty}</td><td className="p-3">{d.email || '—'}</td><td className="p-3">${d.fee}</td>
+                <td className="p-3">
+                  <span className={'text-[11px] font-bold px-2 py-0.5 rounded-full ' + (d.hasPassword ? 'bg-[#e5f5ee] text-teal-dark' : 'bg-[#fdf3e2] text-[#8a5f0f]')}>
+                    {d.hasPassword ? 'Active' : 'No Password'}
+                  </span>
+                </td>
+                <td className="p-3 flex gap-2">
+                  <button className="btn btn-outline btn-sm" onClick={() => { setPwTarget(d); setNewPassword(''); }}>
+                    {d.hasPassword ? 'Reset Password' : 'Set Password'}
+                  </button>
+                  <button className="btn btn-danger btn-sm" onClick={() => onRemove(d.id)}>Remove</button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      <Modal open={!!pwTarget} onClose={() => setPwTarget(null)}>
+        {pwTarget && (
+          <>
+            <h3 className="text-lg text-navy font-bold mb-2">Set Portal Password for {pwTarget.name}</h3>
+            <p className="text-sm text-muted mb-4">They can sign in at <code>/provider/login</code> using <b>{pwTarget.email || 'their email'}</b> and this password.</p>
+            <div className="field mb-1">
+              <label>New Portal Password (min 6 characters)</label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter password"
+              />
+            </div>
+            <div className="flex gap-2.5 justify-end mt-5">
+              <button className="btn btn-ghost" onClick={() => setPwTarget(null)}>Cancel</button>
+              <button className="btn btn-teal" onClick={savePortalPassword} disabled={savingPw}>{savingPw ? 'Saving…' : 'Save Password'}</button>
+            </div>
+          </>
+        )}
+      </Modal>
     </>
   );
 }
 
-function CaretakersTab({ caretakers, onAdded, onRemove }) {
+function CaretakersTab({ caretakers, onAdded, onRemove, toast }) {
   const [msg, setMsg] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pwTarget, setPwTarget] = useState(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -379,6 +444,7 @@ function CaretakersTab({ caretakers, onAdded, onRemove }) {
       role: form.role.value,
       phone: form.phone.value.trim(),
       email: form.email.value.trim(),
+      password: form.password.value,
       rate: form.rate.value.trim(),
       desc: form.bio.value.trim(),
     };
@@ -392,6 +458,29 @@ function CaretakersTab({ caretakers, onAdded, onRemove }) {
       onAdded();
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function savePortalPassword() {
+    if (!pwTarget) return;
+    setSavingPw(true);
+    try {
+      const res = await fetch(`/api/caretakers/${pwTarget.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast(data.error || 'Failed to update password', 'bad');
+        return;
+      }
+      toast(`Portal password updated for ${pwTarget.name}`, 'ok');
+      setPwTarget(null);
+      setNewPassword('');
+      onAdded();
+    } finally {
+      setSavingPw(false);
     }
   }
 
@@ -417,7 +506,10 @@ function CaretakersTab({ caretakers, onAdded, onRemove }) {
             <div className="field"><label>Phone Number</label><input name="phone" type="tel" placeholder="+1 (555) 000-0000" /></div>
             <div className="field"><label>Rate</label><input name="rate" placeholder="$45/hr" /></div>
           </div>
-          <div className="field mb-3.5"><label>Email (optional — used to notify them of new bookings)</label><input name="email" type="email" placeholder="sarah.jenkins@clinic.com" /></div>
+          <div className="grid grid-cols-2 gap-3 mb-3.5">
+            <div className="field"><label>Email (used for portal login &amp; alerts)</label><input name="email" type="email" placeholder="sarah.jenkins@clinic.com" /></div>
+            <div className="field"><label>Portal Password (optional, min 6 chars)</label><input name="password" type="password" placeholder="••••••" /></div>
+          </div>
           <div className="field mb-3.5"><label>Short Bio</label><input name="bio" placeholder="Experience and specialties..." /></div>
           <button className="btn btn-teal" disabled={submitting}>{submitting ? 'Adding…' : '+ Add Caretaker'}</button>
         </form>
@@ -427,19 +519,51 @@ function CaretakersTab({ caretakers, onAdded, onRemove }) {
         <table className="w-full border-collapse">
           <thead>
             <tr className="text-left text-[11.5px] uppercase tracking-wide text-muted bg-bg">
-              <th className="p-3">Name</th><th className="p-3">Role</th><th className="p-3">Phone</th><th className="p-3">Rate</th><th className="p-3"></th>
+              <th className="p-3">Name</th><th className="p-3">Role</th><th className="p-3">Email</th><th className="p-3">Rate</th><th className="p-3">Portal Access</th><th className="p-3"></th>
             </tr>
           </thead>
           <tbody>
             {caretakers.map((c) => (
               <tr key={c.id} className="border-b border-border text-[13.5px]">
-                <td className="p-3">{c.name}</td><td className="p-3">{c.role}</td><td className="p-3">{c.phone}</td><td className="p-3">{c.rate}</td>
-                <td className="p-3"><button className="btn btn-danger btn-sm" onClick={() => onRemove(c.id)}>Remove</button></td>
+                <td className="p-3">{c.name}</td><td className="p-3">{c.role}</td><td className="p-3">{c.email || '—'}</td><td className="p-3">{c.rate}</td>
+                <td className="p-3">
+                  <span className={'text-[11px] font-bold px-2 py-0.5 rounded-full ' + (c.hasPassword ? 'bg-[#e5f5ee] text-teal-dark' : 'bg-[#fdf3e2] text-[#8a5f0f]')}>
+                    {c.hasPassword ? 'Active' : 'No Password'}
+                  </span>
+                </td>
+                <td className="p-3 flex gap-2">
+                  <button className="btn btn-outline btn-sm" onClick={() => { setPwTarget(c); setNewPassword(''); }}>
+                    {c.hasPassword ? 'Reset Password' : 'Set Password'}
+                  </button>
+                  <button className="btn btn-danger btn-sm" onClick={() => onRemove(c.id)}>Remove</button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      <Modal open={!!pwTarget} onClose={() => setPwTarget(null)}>
+        {pwTarget && (
+          <>
+            <h3 className="text-lg text-navy font-bold mb-2">Set Portal Password for {pwTarget.name}</h3>
+            <p className="text-sm text-muted mb-4">They can sign in at <code>/provider/login</code> using <b>{pwTarget.email || 'their email'}</b> and this password.</p>
+            <div className="field mb-1">
+              <label>New Portal Password (min 6 characters)</label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter password"
+              />
+            </div>
+            <div className="flex gap-2.5 justify-end mt-5">
+              <button className="btn btn-ghost" onClick={() => setPwTarget(null)}>Cancel</button>
+              <button className="btn btn-teal" onClick={savePortalPassword} disabled={savingPw}>{savingPw ? 'Saving…' : 'Save Password'}</button>
+            </div>
+          </>
+        )}
+      </Modal>
     </>
   );
 }

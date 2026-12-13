@@ -24,7 +24,7 @@ export async function POST(req, { params }) {
 
   const { data: apps, error } = await supabase.from('providerApplications').select('*').eq('id', params.id);
   if (error || !apps || apps.length === 0) return NextResponse.json({ error: 'Application not found.' }, { status: 404 });
-  
+
   const application = apps[0];
   if (application.status !== 'Pending Review') {
     return NextResponse.json({ error: `This application is already ${application.status}.` }, { status: 409 });
@@ -35,6 +35,7 @@ export async function POST(req, { params }) {
 
   const providerName = application.fullName || application.name || 'Healthcare Provider';
   const providerDesc = application.quals || application.qualifications || 'Experienced provider dedicated to attentive, personalized care.';
+  const normalizedEmail = (application.email || '').trim().toLowerCase();
 
   if (application.field === 'Doctor') {
     tableName = 'doctors';
@@ -43,14 +44,15 @@ export async function POST(req, { params }) {
       name: providerName,
       specialty: application.specialty || 'General Practice',
       phone: application.phone || '',
-      email: application.email || '',
+      email: normalizedEmail,
       fee: Number(fee) || 100,
       desc: providerDesc,
       exp: 'New to Aurora Care',
       rating: 5.0,
-      availableFrom: '09:00 AM',
-      availableTo: '05:00 PM',
+      availableFrom: '9:00 AM',
+      availableTo: '5:00 PM',
       availableDays: 'Monday,Tuesday,Wednesday,Thursday,Friday',
+      ...(application.password ? { password: application.password } : {}),
     };
   } else {
     tableName = 'caretakers';
@@ -60,16 +62,17 @@ export async function POST(req, { params }) {
       name: providerName,
       role,
       phone: application.phone || '',
-      email: application.email || '',
+      email: normalizedEmail,
       rate: rate || '$40/hr',
       desc: providerDesc,
       exp: 'New to Aurora Care',
       rating: 5.0,
       careType: CARE_TYPE_MAP[application.field] || 'Nursing',
       tags: [CARE_TYPE_MAP[application.field] || 'Care'],
-      availableFrom: '09:00 AM',
-      availableTo: '05:00 PM',
+      availableFrom: '9:00 AM',
+      availableTo: '5:00 PM',
       availableDays: 'Monday,Tuesday,Wednesday,Thursday,Friday',
+      ...(application.password ? { password: application.password } : {}),
     };
   }
 
@@ -77,18 +80,18 @@ export async function POST(req, { params }) {
   if (insertErr) return NextResponse.json({ error: insertErr.message }, { status: 500 });
 
   const { data: updatedApps, error: updateErr } = await supabase.from('providerApplications')
-    .update({ 
+    .update({
       status: 'Approved',
-      reviewedAt: new Date().toISOString()
+      reviewedAt: new Date().toISOString(),
     })
     .eq('id', params.id)
     .eq('status', 'Pending Review')
     .select('*');
 
   if (updateErr || !updatedApps || updatedApps.length === 0) {
-    // We should theoretically rollback the provider insert, but for simplicity we return 409
     return NextResponse.json({ error: 'Could not approve — application may have just changed status.' }, { status: 409 });
   }
 
-  return NextResponse.json({ provider: createdProvider });
+  const { password: _pw, ...safeProvider } = createdProvider;
+  return NextResponse.json({ provider: safeProvider });
 }
