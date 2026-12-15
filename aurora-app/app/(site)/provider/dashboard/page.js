@@ -119,7 +119,7 @@ export default function ProviderDashboardPage() {
             </div>
             <div>
               <div className="text-xs text-[#5f665e] font-semibold">
-                <Link href="/" className="text-[#1e5e3a] hover:underline">Home</Link> › Provider Portal › Booked Patients
+                <Link href="/provider/dashboard" className="text-[#1e5e3a] hover:underline">Provider Portal</Link> › Booked Patients
               </div>
               <h1 className="text-[24px] sm:text-[30px] font-extrabold text-[#121412] tracking-tight leading-tight">
                 {provider.name}

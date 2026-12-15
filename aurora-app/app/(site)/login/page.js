@@ -87,8 +87,8 @@ export default function LoginPage() {
         return;
       }
       await refresh();
-      toast('Account created — welcome to Aurora Care!', 'ok');
-      router.push('/dashboard');
+      toast('Account created! Please complete your personal details.', 'ok');
+      router.push('/profile?setup=1');
     } finally {
       setLoading(false);
     }

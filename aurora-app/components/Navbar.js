@@ -29,6 +29,8 @@ export default function Navbar() {
     return () => document.removeEventListener('click', onClick);
   }, []);
 
+  const isProviderPortal = pathname === '/provider' || pathname.startsWith('/provider/');
+
   async function handleLogout() {
     await logout();
     toast('Logged out', 'ok');
@@ -62,21 +64,26 @@ export default function Navbar() {
 
   return (
     <>
-      <div className="bg-[#111311] text-white text-[12px] py-2 px-4 text-center font-medium tracking-wide flex items-center justify-center gap-2">
-        <span className="bg-[#9ee86f] text-[#111311] text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded tracking-wider">
-          NEW
-        </span>
-        <span className="text-[#e2ded5]">
-          AI skin triage &amp; verified caregiver matching now live.
-        </span>
-        <Link href="/doctors" className="underline font-semibold hover:text-[#9ee86f] ml-1">
-          Explore network &rarr;
-        </Link>
-      </div>
+      {!isProviderPortal && (
+        <div className="bg-[#111311] text-white text-[12px] py-2 px-4 text-center font-medium tracking-wide flex items-center justify-center gap-2">
+          <span className="bg-[#9ee86f] text-[#111311] text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded tracking-wider">
+            NEW
+          </span>
+          <span className="text-[#e2ded5]">
+            AI skin triage &amp; verified caregiver matching now live.
+          </span>
+          <Link href="/doctors" className="underline font-semibold hover:text-[#9ee86f] ml-1">
+            Explore network &rarr;
+          </Link>
+        </div>
+      )}
 
       <nav className="bg-[#faf7ee]/95 backdrop-blur-md border-b border-[#e6e1d4] sticky top-0 z-[100]">
         <div className="max-w-[1200px] mx-auto px-6 lg:px-8 py-3.5 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 font-extrabold text-[19px] text-[#121412] tracking-tight">
+          <Link
+            href={isProviderPortal && provider ? '/provider/dashboard' : '/'}
+            className="flex items-center gap-2.5 font-extrabold text-[19px] text-[#121412] tracking-tight"
+          >
             <span className="w-[32px] h-[32px] rounded-lg bg-[#1e5e3a] text-white flex items-center justify-center text-sm shadow-sm font-black">
               ✚
             </span>
@@ -84,15 +91,27 @@ export default function Navbar() {
           </Link>
 
           <div className="hidden md:flex gap-2 items-center">
-            {navLink('/doctors', 'Consult a Doctor')}
-            {navLink('/caretakers', 'Book a Caretaker')}
-            {navLink('/skin-check', 'AI Skin Check')}
-            {navLink(provider ? '/provider/dashboard' : '/provider/login', 'Provider Portal', '/provider/')}
-            {navLink('/provider-register', 'Join as Provider')}
+            {isProviderPortal ? (
+              provider ? (
+                navLink('/provider/dashboard', 'Booked Patients')
+              ) : null
+            ) : (
+              <>
+                {navLink('/doctors', 'Consult a Doctor')}
+                {navLink('/caretakers', 'Book a Caretaker')}
+                {navLink('/skin-check', 'AI Skin Check')}
+                {!user && (
+                  <>
+                    {navLink(provider ? '/provider/dashboard' : '/provider/login', 'Provider Portal', '/provider/')}
+                    {navLink('/provider-register', 'Join as Provider')}
+                  </>
+                )}
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2.5">
-            {provider && (
+            {provider && (isProviderPortal || !user) && (
               <div className="relative" ref={providerRef}>
                 <button
                   onClick={() => setProviderOpen((o) => !o)}
@@ -101,7 +120,7 @@ export default function Navbar() {
                   <span className="w-[26px] h-[26px] rounded-full bg-[#1e5e3a] text-white flex items-center justify-center text-[11px] font-bold">
                     🩺
                   </span>
-                  <span className="max-w-[120px] truncate">{provider.name}</span>
+                  <span className="max-w-[140px] truncate">{provider.name}</span>
                 </button>
                 {providerOpen && (
                   <div className="absolute right-0 top-[calc(100%+8px)] bg-white border border-[#e6e1d4] rounded-xl shadow-modal w-[235px] p-2.5 z-[200]">
@@ -136,7 +155,7 @@ export default function Navbar() {
               </div>
             )}
 
-            {user ? (
+            {!isProviderPortal && user ? (
               <div className="relative" ref={ref}>
                 <button
                   onClick={() => setOpen((o) => !o)}
@@ -176,7 +195,7 @@ export default function Navbar() {
                   </div>
                 )}
               </div>
-            ) : !provider ? (
+            ) : !isProviderPortal && !provider ? (
               <div className="flex items-center gap-2">
                 <Link
                   href="/login"

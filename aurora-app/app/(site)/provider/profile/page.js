@@ -219,7 +219,7 @@ export default function ProviderProfilePage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 mb-6 border-b border-[#e6e1d4]">
           <div>
             <div className="text-xs text-[#5f665e] font-semibold mb-1">
-              <Link href="/" className="text-[#1e5e3a] hover:underline">Home</Link> › Provider Portal › My Profile &amp; Slots
+              <Link href="/provider/dashboard" className="text-[#1e5e3a] hover:underline">Provider Portal</Link> › My Profile &amp; Slots
             </div>
             <h1 className="text-[26px] sm:text-[32px] font-extrabold text-[#121412] tracking-tight">
               My Clinician Profile &amp; Availability

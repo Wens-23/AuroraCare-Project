@@ -11,12 +11,27 @@ function initials(name = '') {
   return name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'P';
 }
 
+function computeAge(dobStr) {
+  if (!dobStr) return '';
+  const dob = new Date(dobStr);
+  if (Number.isNaN(dob.getTime())) return '';
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const m = today.getMonth() - dob.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+    age -= 1;
+  }
+  return age >= 0 && age <= 130 ? String(age) : '';
+}
+
 export default function ProfilePage() {
   const { user, setUser, loading, refresh } = useAuth();
   const router = useRouter();
   const toast = useToast();
 
   const [isEditing, setIsEditing] = useState(false);
+  const [isOnboarding, setIsOnboarding] = useState(false);
+  const [ageInput, setAgeInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [bookings, setBookings] = useState([]);
   const [cancelTarget, setCancelTarget] = useState(null);
@@ -45,6 +60,16 @@ export default function ProfilePage() {
   });
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('setup') === '1') {
+        setIsEditing(true);
+        setIsOnboarding(true);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     if (!loading && !user) router.push('/login');
   }, [loading, user, router]);
 
@@ -70,6 +95,7 @@ export default function ProfilePage() {
         state: user.state || '',
         zipCode: user.zipCode || '',
       });
+      setAgeInput(computeAge(user.dob || ''));
       loadBookings();
     }
   }, [user]);
@@ -89,6 +115,23 @@ export default function ProfilePage() {
   function handleInputChange(e) {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
+    if (name === 'dob') {
+      setAgeInput(computeAge(value));
+    }
+  }
+
+  function handleAgeChange(e) {
+    const raw = e.target.value;
+    setAgeInput(raw);
+    if (!raw.trim()) {
+      setForm((prev) => ({ ...prev, dob: '' }));
+      return;
+    }
+    const years = parseInt(raw, 10);
+    if (!Number.isNaN(years) && years >= 0 && years <= 120) {
+      const birthYear = new Date().getFullYear() - years;
+      setForm((prev) => ({ ...prev, dob: `${birthYear}-01-01` }));
+    }
   }
 
   function handleCancelEdit() {
@@ -113,8 +156,13 @@ export default function ProfilePage() {
         state: user.state || '',
         zipCode: user.zipCode || '',
       });
+      setAgeInput(computeAge(user.dob || ''));
     }
     setIsEditing(false);
+    if (isOnboarding) {
+      setIsOnboarding(false);
+      router.replace('/profile');
+    }
   }
 
   async function handleSaveProfile(e) {
@@ -148,7 +196,13 @@ export default function ProfilePage() {
       } else {
         await refresh();
       }
-      toast('Patient profile updated successfully!', 'ok');
+      if (isOnboarding) {
+        toast('Personal & health details saved! You are ready to book care.', 'ok');
+        setIsOnboarding(false);
+        router.replace('/profile');
+      } else {
+        toast('Patient profile updated successfully!', 'ok');
+      }
       setIsEditing(false);
     } catch (err) {
       toast('Network error occurred while saving profile.', 'bad');
@@ -185,14 +239,20 @@ export default function ProfilePage() {
         {/* Top Banner / Breadcrumb */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-teal">Patient Account &amp; Records</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-teal">Patient Account &amp; Personal Details</div>
           <h1 className="text-2xl font-bold text-navy mt-0.5">
-            {isEditing ? 'Edit Patient Profile' : 'Patient Health Profile'}
+            {isOnboarding
+              ? 'Complete Your Personal Details'
+              : isEditing
+              ? 'Edit Personal & Health Details'
+              : 'Personal Details & Health Profile'}
           </h1>
           <p className="text-sm text-muted">
-            {isEditing
+            {isOnboarding
+              ? 'Please enter your age, blood group, weight, and medical details so doctors and caretakers can care for you safely.'
+              : isEditing
               ? 'Update your personal details, vitals, medical history, and emergency contacts.'
-              : 'Review your verified health details, active records, and scheduled appointments.'}
+              : 'Review your verified personal details, active records, and scheduled appointments.'}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -204,7 +264,7 @@ export default function ProfilePage() {
                 onClick={handleCancelEdit}
                 disabled={saving}
               >
-                Cancel
+                {isOnboarding ? 'Skip for Now' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -226,6 +286,31 @@ export default function ProfilePage() {
           )}
         </div>
       </div>
+
+      {(isOnboarding || (!isEditing && (!user.dob || !user.bloodGroup))) && (
+        <div className="bg-[#ebf5ee] border border-[#cfe7d6] rounded-2xl p-4 sm:p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-card">
+          <div className="flex items-start gap-3">
+            <span className="text-xl flex-shrink-0">🩺</span>
+            <div>
+              <div className="text-sm font-extrabold text-[#1e5e3a]">
+                {isOnboarding ? 'Welcome to Aurora Care — Set Up Your Personal Details' : 'Your Personal Details Are Incomplete'}
+              </div>
+              <p className="text-xs text-[#2b794f] mt-0.5 leading-relaxed">
+                Fill in your <b>Age / Date of Birth</b>, <b>Blood Group</b>, <b>Weight</b>, <b>Height</b>, and any <b>Allergies</b> so your doctor or caretaker has accurate information before your visit.
+              </p>
+            </div>
+          </div>
+          {!isEditing && (
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="btn btn-primary btn-sm flex-shrink-0 font-bold"
+            >
+              Fill Personal Details &rarr;
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-[320px_1fr] gap-6 items-start">
         {/* Left Sidebar: Patient Identity Card */}
@@ -349,13 +434,13 @@ export default function ProfilePage() {
           {isEditing ? (
             /* ================= EDIT MODE FORM ================= */
             <form onSubmit={handleSaveProfile} className="space-y-6">
-              {/* 1. Personal & Demographics */}
+              {/* 1. Personal Details & Demographics */}
               <div className="bg-white border border-border rounded-2xl p-6 shadow-card">
                 <div className="flex items-center gap-2 mb-4 pb-3 border-b border-border">
                   <span className="text-xl">👤</span>
                   <div>
-                    <h3 className="text-base font-bold text-navy">Personal Information</h3>
-                    <p className="text-xs text-muted">Primary patient identification and demographic details.</p>
+                    <h3 className="text-base font-bold text-navy">Personal Details</h3>
+                    <p className="text-xs text-muted">Primary patient identification, age, blood group, and demographic details.</p>
                   </div>
                 </div>
 
@@ -400,15 +485,29 @@ export default function ProfilePage() {
                     </span>
                   </div>
 
-                  <div className="field">
-                    <label htmlFor="dob">Date of Birth</label>
-                    <input
-                      id="dob"
-                      type="date"
-                      name="dob"
-                      value={form.dob}
-                      onChange={handleInputChange}
-                    />
+                  <div className="grid grid-cols-[1fr_100px] gap-3">
+                    <div className="field">
+                      <label htmlFor="dob">Date of Birth</label>
+                      <input
+                        id="dob"
+                        type="date"
+                        name="dob"
+                        value={form.dob}
+                        onChange={handleInputChange}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="age">Age (yrs)</label>
+                      <input
+                        id="age"
+                        type="number"
+                        min="0"
+                        max="120"
+                        value={ageInput}
+                        onChange={handleAgeChange}
+                        placeholder="e.g. 28"
+                      />
+                    </div>
                   </div>
 
                   <div className="field">
@@ -726,6 +825,12 @@ export default function ProfilePage() {
                     <div className="flex justify-between text-xs py-1 border-b border-border/40">
                       <span className="text-muted">Date of Birth:</span>
                       <span className="font-semibold text-navy">{user.dob || 'Not specified'}</span>
+                    </div>
+                    <div className="flex justify-between text-xs py-1 border-b border-border/40">
+                      <span className="text-muted">Age:</span>
+                      <span className="font-semibold text-navy">
+                        {computeAge(user.dob) ? `${computeAge(user.dob)} years` : 'Not specified'}
+                      </span>
                     </div>
                     <div className="flex justify-between text-xs py-1 border-b border-border/40">
                       <span className="text-muted">Gender:</span>
