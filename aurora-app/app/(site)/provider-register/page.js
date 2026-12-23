@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useToast } from '../../providers';
+import { validateIndianPhone } from '../../../lib/phone';
 
 const AVAILABILITY = ['Weekdays', 'Weekends', 'Evenings', 'On-Call'];
 
@@ -37,6 +38,13 @@ export default function ProviderRegisterPage() {
       setMsg({ kind: 'bad', text: 'Name, email, phone, and clinical discipline are required.' });
       return;
     }
+
+    const phoneCheck = validateIndianPhone(payload.phone, { required: true });
+    if (!phoneCheck.valid) {
+      setMsg({ kind: 'bad', text: phoneCheck.error });
+      return;
+    }
+    payload.phone = phoneCheck.formatted;
 
     if (!password || password.length < 6) {
       setMsg({ kind: 'bad', text: 'Please create a portal password of at least 6 characters.' });
@@ -153,8 +161,8 @@ export default function ProviderRegisterPage() {
                 <input name="email" type="email" placeholder="jane@clinic.com" required />
               </div>
               <div className="field">
-                <label>Direct Phone</label>
-                <input name="phone" type="tel" placeholder="+1 (555) 000-0000" required />
+                <label>Direct Phone (+91, 10 digits)</label>
+                <input name="phone" type="tel" inputMode="tel" placeholder="+91 98765 43210" maxLength={16} required />
               </div>
             </div>
 

@@ -94,7 +94,7 @@ export async function POST(req) {
     plan: plan || '',
     consultationType: consultationType || '',
     notes: notes || '',
-    fee: fee || '',
+    fee: fee ? String(fee).replace(/\$/g, '₹') : '',
     status: 'Upcoming',
     createdAt: new Date().toISOString(),
   };

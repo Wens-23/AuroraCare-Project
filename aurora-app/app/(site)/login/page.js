@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth, useToast } from '../../providers';
+import { validateIndianPhone } from '../../../lib/phone';
 
 export default function LoginPage() {
   const [tab, setTab] = useState('login');
@@ -69,6 +70,12 @@ export default function LoginPage() {
       return;
     }
 
+    const phoneCheck = validateIndianPhone(phone, { required: true });
+    if (!phoneCheck.valid) {
+      setMsg({ kind: 'bad', text: phoneCheck.error });
+      return;
+    }
+
     if (!isPasswordValid) {
       setMsg({ kind: 'bad', text: 'Please satisfy all password requirements.' });
       return;
@@ -79,7 +86,7 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, phone, password }),
+        body: JSON.stringify({ name, email, phone: phoneCheck.formatted, password }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -196,8 +203,8 @@ export default function LoginPage() {
                   <input name="email" type="email" placeholder="you@example.com" />
                 </div>
                 <div className="field mb-3.5">
-                  <label>Phone Number</label>
-                  <input name="phone" type="tel" placeholder="+1 (555) 000-0000" />
+                  <label>Phone Number (+91, 10 digits)</label>
+                  <input name="phone" type="tel" inputMode="tel" placeholder="+91 98765 43210" maxLength={16} />
                 </div>
                 <div className="field mb-4">
                   <label>Password</label>

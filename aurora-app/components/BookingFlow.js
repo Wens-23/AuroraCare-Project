@@ -24,7 +24,7 @@ export default function BookingFlow({ kind, provider, onClose }) {
   const toast = useToast();
   const router = useRouter();
 
-  const priceLabel = kind === 'Doctor' ? `$${provider.fee}` : provider.rate;
+  const priceLabel = kind === 'Doctor' ? `₹${provider.fee}` : String(provider.rate || '').replace(/\$/g, '₹');
 
   function computeLocalSlotIso(dateStr, timeStr) {
     if (!dateStr || !timeStr) return null;

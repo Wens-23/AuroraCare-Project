@@ -159,7 +159,7 @@ export function computeSlotTimestamps(dateStr, timeStr, clientSlotStartIso) {
       const [year, month, day] = parts;
       const hour = Math.floor(minutes / 60);
       const minute = minutes % 60;
-      const offsetMinutes = Number(process.env.APP_TIMEZONE_OFFSET_MINUTES || 0);
+      const offsetMinutes = Number(process.env.APP_TIMEZONE_OFFSET_MINUTES ?? 330);
       const utcMs = Date.UTC(year, month - 1, day, hour, minute, 0, 0) - offsetMinutes * 60 * 1000;
       slotStart = new Date(utcMs);
     }

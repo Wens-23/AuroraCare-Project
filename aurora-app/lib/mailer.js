@@ -143,7 +143,7 @@ export function bookingEmails({ booking, provider, patient }) {
     `• Date: ${booking.date}\n` +
     `• Time: ${booking.time}\n` +
     `• Format: ${booking.plan || 'Standard'}\n` +
-    `• Fee: ${booking.fee || '—'}\n` +
+    `• Fee: ${booking.fee ? String(booking.fee).replace(/\$/g, '₹') : '—'}\n` +
     (meetUrl ? `• Google Meet Link: ${meetUrl}\n` : '') +
     `\n--- Service Provider Direct Contact ---\n` +
     `• Name: ${provider?.name || booking.providerName}\n` +
@@ -163,7 +163,7 @@ export function bookingEmails({ booking, provider, patient }) {
       { label: 'Service', value: serviceLabel },
       { label: 'Date & Time', value: `${booking.date} at ${booking.time}` },
       { label: 'Format', value: booking.plan || 'Standard' },
-      { label: 'Fee', value: booking.fee || '—' },
+      { label: 'Fee', value: booking.fee ? String(booking.fee).replace(/\$/g, '₹') : '—' },
       { label: 'Provider Phone', value: provider?.phone || booking.providerPhone || 'Provided upon request' },
       { label: 'Provider Email', value: provider?.email || booking.providerEmail || 'Provided upon request' },
     ],

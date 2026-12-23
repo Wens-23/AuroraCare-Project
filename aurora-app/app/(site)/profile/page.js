@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth, useToast } from '../../providers';
+import { validateIndianPhone } from '../../../lib/phone';
 import Modal from '../../../components/Modal';
 import { BookingRow } from '../../../components/DashboardParts';
 
@@ -171,8 +172,14 @@ export default function ProfilePage() {
       toast('Full name is required.', 'bad');
       return;
     }
-    if (!form.phone.trim()) {
-      toast('Phone number is required.', 'bad');
+    const phoneCheck = validateIndianPhone(form.phone, { required: true });
+    if (!phoneCheck.valid) {
+      toast(phoneCheck.error, 'bad');
+      return;
+    }
+    const emergencyPhoneCheck = validateIndianPhone(form.emergencyContactPhone, { required: false });
+    if (!emergencyPhoneCheck.valid) {
+      toast(`Emergency phone: ${emergencyPhoneCheck.error}`, 'bad');
       return;
     }
 
@@ -181,7 +188,11 @@ export default function ProfilePage() {
       const res = await fetch('/api/auth/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          phone: phoneCheck.formatted,
+          emergencyContactPhone: emergencyPhoneCheck.formatted,
+        }),
       });
       const data = await res.json();
 
@@ -459,14 +470,16 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="field">
-                    <label htmlFor="phone">Phone Number <span className="text-red-500">*</span></label>
+                    <label htmlFor="phone">Phone Number (+91, 10 digits) <span className="text-red-500">*</span></label>
                     <input
                       id="phone"
                       type="tel"
+                      inputMode="tel"
                       name="phone"
                       value={form.phone}
                       onChange={handleInputChange}
-                      placeholder="e.g. +1 (555) 019-2834 or 6381803755"
+                      placeholder="e.g. +91 98765 43210"
+                      maxLength={16}
                       required
                     />
                   </div>
@@ -696,14 +709,16 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="field">
-                    <label htmlFor="emergencyContactPhone">Emergency Phone</label>
+                    <label htmlFor="emergencyContactPhone">Emergency Phone (+91, 10 digits)</label>
                     <input
                       id="emergencyContactPhone"
                       type="tel"
+                      inputMode="tel"
                       name="emergencyContactPhone"
                       value={form.emergencyContactPhone}
                       onChange={handleInputChange}
-                      placeholder="e.g. +1 (555) 987-6543"
+                      placeholder="e.g. +91 98765 43210"
+                      maxLength={16}
                     />
                   </div>
                 </div>

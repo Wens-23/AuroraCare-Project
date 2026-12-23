@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabase } from '../../../../lib/supabase';
 import { getSessionProvider } from '../../../../lib/auth';
 import { normalizeTimeOption } from '../../../../lib/slots';
+import { validateIndianPhone, toInrSymbol } from '../../../../lib/phone';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -71,9 +72,14 @@ export async function PUT(req) {
     const kind = session.kind;
     const tableName = kind === 'Doctor' ? 'doctors' : 'caretakers';
 
+    const phoneCheck = validateIndianPhone(phone, { required: false });
+    if (!phoneCheck.valid) {
+      return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+    }
+
     const updates = {
       name: name?.trim() || session.name || '',
-      phone: phone?.trim() || '',
+      phone: phoneCheck.formatted,
       email: (email?.trim() || session.email || '').toLowerCase(),
       desc: desc?.trim() || '',
       exp: exp?.trim() || '',
@@ -89,7 +95,7 @@ export async function PUT(req) {
       if (fee !== undefined) updates.fee = Number(fee) || 100;
     } else {
       if (role) updates.role = role.trim();
-      if (rate !== undefined) updates.rate = typeof rate === 'string' ? rate.trim() : `$${rate}/hr`;
+      if (rate !== undefined) updates.rate = typeof rate === 'string' ? toInrSymbol(rate.trim()) : `₹${rate}/hr`;
     }
 
     let { data: updated, error } = await supabase

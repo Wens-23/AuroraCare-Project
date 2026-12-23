@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { supabase } from '../../../lib/supabase';
 import { getSessionAdmin } from '../../../lib/auth';
+import { validateIndianPhone } from '../../../lib/phone';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -15,12 +16,18 @@ function sanitizeApplication(app) {
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { fullName, email, phone, field, specialty, quals, availability, password } = body;
+    const { fullName, email, phone: rawPhone, field, specialty, quals, availability, password } = body;
     const normalizedEmail = (email || '').trim().toLowerCase();
 
-    if (!fullName || !normalizedEmail || !phone || !field) {
+    if (!fullName || !normalizedEmail || !rawPhone || !field) {
       return NextResponse.json({ error: 'Name, email, phone, and field of work are required.' }, { status: 400 });
     }
+
+    const phoneCheck = validateIndianPhone(rawPhone, { required: true });
+    if (!phoneCheck.valid) {
+      return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+    }
+    const phone = phoneCheck.formatted;
 
     if (!password || password.length < 6) {
       return NextResponse.json({ error: 'A portal password of at least 6 characters is required.' }, { status: 400 });

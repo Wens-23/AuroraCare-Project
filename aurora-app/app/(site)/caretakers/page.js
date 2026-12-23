@@ -182,7 +182,7 @@ export default function CaretakersPage() {
                     <div className="flex justify-between items-center border-t border-[#e6e1d4] pt-3.5 mt-2">
                       <div>
                         <div className="text-[11px] text-[#5f665e] font-semibold">Starting at</div>
-                        <div className="text-[#121412] text-[15px] font-bold">{c.rate}</div>
+                        <div className="text-[#121412] text-[15px] font-bold">{String(c.rate || '').replace(/\$/g, '₹')}</div>
                       </div>
                       <button className="btn btn-primary btn-sm" onClick={() => handleBook(c)}>
                         Book Now

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../../../lib/supabase';
 import { getSessionAdmin } from '../../../../../lib/auth';
+import { toInrSymbol } from '../../../../../lib/phone';
 
 const CARE_TYPE_MAP = {
   Nursing: 'Nursing',
@@ -63,7 +64,7 @@ export async function POST(req, { params }) {
       role,
       phone: application.phone || '',
       email: normalizedEmail,
-      rate: rate || '$40/hr',
+      rate: rate ? toInrSymbol(String(rate).trim()) : '₹40/hr',
       desc: providerDesc,
       exp: 'New to Aurora Care',
       rating: 5.0,

@@ -1,0 +1,28 @@
+name: Push 10-Min Appointment Reminders
+
+on:
+  schedule:
+    # Runs every 5 minutes (works with Vercel Free/Hobby plan without vercel.json limits)
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Aurora Care reminder endpoint
+        env:
+          REMINDER_ENDPOINT_URL: ${{ secrets.REMINDER_ENDPOINT_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$REMINDER_ENDPOINT_URL" ]; then
+            echo "REMINDER_ENDPOINT_URL secret is not configured yet. Skipping reminder check."
+            exit 0
+          fi
+
+          if [ -n "$CRON_SECRET" ]; then
+            curl --fail-with-body -sS -X POST "$REMINDER_ENDPOINT_URL" \
+              -H "Authorization: Bearer $CRON_SECRET"
+          else
+            curl --fail-with-body -sS -X POST "$REMINDER_ENDPOINT_URL"
+          fi

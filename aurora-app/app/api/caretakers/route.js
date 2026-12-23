@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { supabase } from '../../../lib/supabase';
 import { getSessionAdmin } from '../../../lib/auth';
+import { validateIndianPhone, toInrSymbol } from '../../../lib/phone';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -30,10 +31,17 @@ export async function POST(req) {
   if (!admin) return NextResponse.json({ error: 'Admin access required.' }, { status: 403 });
 
   const body = await req.json();
-  const { name, role, phone, rate, desc, email, password } = body;
-  if (!name || !role || !phone || !rate) {
+  const { name, role, phone: rawPhone, rate, desc, email, password } = body;
+  if (!name || !role || !rawPhone || !rate) {
     return NextResponse.json({ error: 'Name, role, phone, and rate are required.' }, { status: 400 });
   }
+
+  const phoneCheck = validateIndianPhone(rawPhone, { required: true });
+  if (!phoneCheck.valid) {
+    return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+  }
+  const phone = phoneCheck.formatted;
+  const normalizedRate = toInrSymbol(String(rate).trim());
 
   let passwordHash = null;
   if (password && password.trim()) {
@@ -49,7 +57,7 @@ export async function POST(req) {
     role,
     phone,
     email: (email || '').trim().toLowerCase(),
-    rate,
+    rate: normalizedRate,
     desc: desc || 'Dedicated caregiver committed to compassionate, reliable support.',
     exp: 'New to Aurora Care',
     rating: 5.0,

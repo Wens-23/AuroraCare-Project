@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { supabase } from '../../../lib/supabase';
 import { getSessionAdmin } from '../../../lib/auth';
+import { validateIndianPhone } from '../../../lib/phone';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -23,10 +24,16 @@ export async function POST(req) {
   if (!admin) return NextResponse.json({ error: 'Admin access required.' }, { status: 403 });
 
   const body = await req.json();
-  const { name, specialty, phone, fee, desc, email, password } = body;
-  if (!name || !specialty || !phone || !fee) {
+  const { name, specialty, phone: rawPhone, fee, desc, email, password } = body;
+  if (!name || !specialty || !rawPhone || !fee) {
     return NextResponse.json({ error: 'Name, specialty, phone, and fee are required.' }, { status: 400 });
   }
+
+  const phoneCheck = validateIndianPhone(rawPhone, { required: true });
+  if (!phoneCheck.valid) {
+    return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+  }
+  const phone = phoneCheck.formatted;
 
   let passwordHash = null;
   if (password && password.trim()) {

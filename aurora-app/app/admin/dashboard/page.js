@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '../../providers';
 import Modal from '../../../components/Modal';
+import { validateIndianPhone, toInrSymbol } from '../../../lib/phone';
 
 const TABS = [
   { id: 'stats', label: '📊 Stats' },
@@ -225,11 +226,11 @@ function ApplicationsTab({ applications, onChanged, toast }) {
             <h3 className="text-lg text-navy font-bold mb-2.5">Approve {approveTarget.fullName || approveTarget.name}?</h3>
             <p className="text-sm text-muted mb-4">This adds them straight to the public directory.</p>
             <div className="field mb-1">
-              <label>{approveTarget.field === 'Doctor' ? 'Consultation Fee ($)' : 'Rate (e.g. $45/hr)'}</label>
+              <label>{approveTarget.field === 'Doctor' ? 'Consultation Fee (₹)' : 'Rate (e.g. ₹45/hr)'}</label>
               <input
                 value={feeOrRate}
                 onChange={(e) => setFeeOrRate(e.target.value)}
-                placeholder={approveTarget.field === 'Doctor' ? '150' : '$45/hr'}
+                placeholder={approveTarget.field === 'Doctor' ? '150' : '₹45/hr'}
               />
             </div>
             <div className="flex gap-2.5 justify-end mt-5">
@@ -262,7 +263,7 @@ function StatsTab({ stats, onGoToApplications }) {
         <StatCard icon="🩺" bg="#e7f2ff" val={stats.totalDoctors} label="Doctors Listed" />
         <StatCard icon="🧑‍⚕️" bg="#f3e9ff" val={stats.totalCaretakers} label="Caretakers Listed" />
         <StatCard icon="📅" bg="#e5f5ee" val={stats.totalBookings} label="Total Bookings" />
-        <StatCard icon="💳" bg="#fdf3e2" val={`$${stats.totalRevenue.toFixed(0)}`} label="Revenue Booked" />
+        <StatCard icon="💳" bg="#fdf3e2" val={`₹${stats.totalRevenue.toFixed(0)}`} label="Revenue Booked" />
       </div>
       {stats.pendingApplications > 0 && (
         <button
@@ -307,10 +308,15 @@ function DoctorsTab({ doctors, onAdded, onRemove, toast }) {
     e.preventDefault();
     setMsg(null);
     const form = e.target;
+    const phoneCheck = validateIndianPhone(form.phone.value.trim(), { required: true });
+    if (!phoneCheck.valid) {
+      setMsg({ kind: 'bad', text: phoneCheck.error });
+      return;
+    }
     const payload = {
       name: form.name.value.trim(),
       specialty: form.specialty.value.trim(),
-      phone: form.phone.value.trim(),
+      phone: phoneCheck.formatted,
       email: form.email.value.trim(),
       password: form.password.value,
       fee: form.fee.value,
@@ -363,8 +369,8 @@ function DoctorsTab({ doctors, onAdded, onRemove, toast }) {
             <div className="field"><label>Specialty</label><input name="specialty" placeholder="Cardiology" /></div>
           </div>
           <div className="grid grid-cols-2 gap-3 mb-3.5">
-            <div className="field"><label>Phone Number</label><input name="phone" type="tel" placeholder="+1 (555) 000-0000" /></div>
-            <div className="field"><label>Consultation Fee ($)</label><input name="fee" type="number" placeholder="150" /></div>
+            <div className="field"><label>Phone Number (+91, 10 digits)</label><input name="phone" type="tel" inputMode="tel" placeholder="+91 98765 43210" maxLength={16} /></div>
+            <div className="field"><label>Consultation Fee (₹)</label><input name="fee" type="number" placeholder="150" /></div>
           </div>
           <div className="grid grid-cols-2 gap-3 mb-3.5">
             <div className="field"><label>Email (used for portal login &amp; alerts)</label><input name="email" type="email" placeholder="jane.doe@clinic.com" /></div>
@@ -385,7 +391,7 @@ function DoctorsTab({ doctors, onAdded, onRemove, toast }) {
           <tbody>
             {doctors.map((d) => (
               <tr key={d.id} className="border-b border-border text-[13.5px]">
-                <td className="p-3">{d.name}</td><td className="p-3">{d.specialty}</td><td className="p-3">{d.email || '—'}</td><td className="p-3">${d.fee}</td>
+                <td className="p-3">{d.name}</td><td className="p-3">{d.specialty}</td><td className="p-3">{d.email || '—'}</td><td className="p-3">₹{d.fee}</td>
                 <td className="p-3">
                   <span className={'text-[11px] font-bold px-2 py-0.5 rounded-full ' + (d.hasPassword ? 'bg-[#e5f5ee] text-teal-dark' : 'bg-[#fdf3e2] text-[#8a5f0f]')}>
                     {d.hasPassword ? 'Active' : 'No Password'}
@@ -439,13 +445,18 @@ function CaretakersTab({ caretakers, onAdded, onRemove, toast }) {
     e.preventDefault();
     setMsg(null);
     const form = e.target;
+    const phoneCheck = validateIndianPhone(form.phone.value.trim(), { required: true });
+    if (!phoneCheck.valid) {
+      setMsg({ kind: 'bad', text: phoneCheck.error });
+      return;
+    }
     const payload = {
       name: form.name.value.trim(),
       role: form.role.value,
-      phone: form.phone.value.trim(),
+      phone: phoneCheck.formatted,
       email: form.email.value.trim(),
       password: form.password.value,
-      rate: form.rate.value.trim(),
+      rate: toInrSymbol(form.rate.value.trim()),
       desc: form.bio.value.trim(),
     };
     setSubmitting(true);
@@ -503,8 +514,8 @@ function CaretakersTab({ caretakers, onAdded, onRemove, toast }) {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 mb-3.5">
-            <div className="field"><label>Phone Number</label><input name="phone" type="tel" placeholder="+1 (555) 000-0000" /></div>
-            <div className="field"><label>Rate</label><input name="rate" placeholder="$45/hr" /></div>
+            <div className="field"><label>Phone Number (+91, 10 digits)</label><input name="phone" type="tel" inputMode="tel" placeholder="+91 98765 43210" maxLength={16} /></div>
+            <div className="field"><label>Rate (₹)</label><input name="rate" placeholder="₹45/hr" /></div>
           </div>
           <div className="grid grid-cols-2 gap-3 mb-3.5">
             <div className="field"><label>Email (used for portal login &amp; alerts)</label><input name="email" type="email" placeholder="sarah.jenkins@clinic.com" /></div>
@@ -525,7 +536,7 @@ function CaretakersTab({ caretakers, onAdded, onRemove, toast }) {
           <tbody>
             {caretakers.map((c) => (
               <tr key={c.id} className="border-b border-border text-[13.5px]">
-                <td className="p-3">{c.name}</td><td className="p-3">{c.role}</td><td className="p-3">{c.email || '—'}</td><td className="p-3">{c.rate}</td>
+                <td className="p-3">{c.name}</td><td className="p-3">{c.role}</td><td className="p-3">{c.email || '—'}</td><td className="p-3">{toInrSymbol(c.rate)}</td>
                 <td className="p-3">
                   <span className={'text-[11px] font-bold px-2 py-0.5 rounded-full ' + (c.hasPassword ? 'bg-[#e5f5ee] text-teal-dark' : 'bg-[#fdf3e2] text-[#8a5f0f]')}>
                     {c.hasPassword ? 'Active' : 'No Password'}
@@ -615,7 +626,7 @@ function NotificationsTab({ notifications, onRefresh, toast }) {
       if (!res.ok) {
         toast(data.error || 'Failed to check reminders', 'bad');
       } else {
-        toast(`Checked ${data.checked} upcoming booking(s): sent ${data.sent}, expired ${data.expired}.`, 'ok');
+        toast(`Checked ${data.checked} upcoming booking(s): sent ${data.sent}, failed ${data.failed || 0}, expired ${data.expired}.`, 'ok');
         if (onRefresh) await onRefresh();
       }
     } catch {
@@ -675,7 +686,7 @@ function PaymentsTab({ bookings }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-4 mb-6">
-        <StatCard icon="💳" bg="#fdf3e2" val={`$${total.toFixed(0)}`} label="Total Revenue Booked" />
+        <StatCard icon="💳" bg="#fdf3e2" val={`₹${total.toFixed(0)}`} label="Total Revenue Booked" />
         <StatCard icon="✅" bg="#e5f5ee" val={paid.length} label="Paid Bookings" />
       </div>
       <div className="bg-white border border-border rounded-2xl p-5.5">
@@ -690,7 +701,7 @@ function PaymentsTab({ bookings }) {
             <tbody>
               {paid.map((b) => (
                 <tr key={b.id} className="border-b border-border text-[13.5px]">
-                  <td className="p-3">{b.id}</td><td className="p-3">{b.patientEmail}</td><td className="p-3">{b.fee}</td><td className="p-3">{b.status}</td>
+                  <td className="p-3">{b.id}</td><td className="p-3">{b.patientEmail}</td><td className="p-3">{toInrSymbol(b.fee)}</td><td className="p-3">{b.status}</td>
                 </tr>
               ))}
             </tbody>

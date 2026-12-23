@@ -118,7 +118,7 @@ export default function DoctorsPage() {
                 <div className="flex justify-between items-center border-t border-[#e6e1d4] pt-4 mt-2">
                   <div>
                     <div className="text-[11px] text-[#5f665e] font-semibold">Consultation fee</div>
-                    <div className="text-[#121412] text-[16px] font-bold">${d.fee}</div>
+                    <div className="text-[#121412] text-[16px] font-bold">₹{d.fee}</div>
                   </div>
                   <button className="btn btn-primary btn-sm" onClick={() => handleBook(d)}>
                     Book Appointment

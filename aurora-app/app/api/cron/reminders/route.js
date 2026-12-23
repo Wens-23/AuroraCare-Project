@@ -31,7 +31,7 @@ async function processDueReminders(req) {
     .from('bookings')
     .select('*')
     .eq('status', 'Upcoming')
-    .eq('reminderStatus', 'pending');
+    .or('reminderStatus.eq.pending,reminderStatus.is.null');
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -39,6 +39,7 @@ async function processDueReminders(req) {
 
   const candidates = pendingBookings || [];
   let sentCount = 0;
+  let failedCount = 0;
   let expiredCount = 0;
   const results = [];
 
@@ -54,23 +55,32 @@ async function processDueReminders(req) {
     // Slot start is 10 minutes after reminderTime; expire if >30 minutes past slot start
     const slotStartMs = reminderMs + 10 * 60 * 1000;
     if (nowMs > slotStartMs + 30 * 60 * 1000) {
-      await supabase
+      let expireQuery = supabase
         .from('bookings')
         .update({ reminderStatus: 'expired' })
-        .eq('id', booking.id)
-        .eq('reminderStatus', 'pending');
+        .eq('id', booking.id);
+      if (booking.reminderStatus === null || booking.reminderStatus === undefined) {
+        expireQuery = expireQuery.is('reminderStatus', null);
+      } else {
+        expireQuery = expireQuery.eq('reminderStatus', 'pending');
+      }
+      await expireQuery;
       expiredCount += 1;
       results.push({ id: booking.id, status: 'expired' });
       continue;
     }
 
     // Atomically claim this booking so concurrent cron invocations cannot send twice
-    const { data: claimedRows, error: claimErr } = await supabase
+    let claimQuery = supabase
       .from('bookings')
       .update({ reminderStatus: 'sending' })
-      .eq('id', booking.id)
-      .eq('reminderStatus', 'pending')
-      .select('*');
+      .eq('id', booking.id);
+    if (booking.reminderStatus === null || booking.reminderStatus === undefined) {
+      claimQuery = claimQuery.is('reminderStatus', null);
+    } else {
+      claimQuery = claimQuery.eq('reminderStatus', 'pending');
+    }
+    const { data: claimedRows, error: claimErr } = await claimQuery.select('*');
 
     if (claimErr || !claimedRows || claimedRows.length === 0) {
       continue;
@@ -114,7 +124,11 @@ async function processDueReminders(req) {
         .update({ reminderStatus: finalStatus })
         .eq('id', claimed.id);
 
-      sentCount += 1;
+      if (finalStatus === 'sent') {
+        sentCount += 1;
+      } else {
+        failedCount += 1;
+      }
       results.push({
         id: claimed.id,
         status: finalStatus,
@@ -127,6 +141,7 @@ async function processDueReminders(req) {
         .from('bookings')
         .update({ reminderStatus: 'failed' })
         .eq('id', claimed.id);
+      failedCount += 1;
       results.push({ id: claimed.id, status: 'failed', error: err.message || 'Unknown error' });
     }
   }
@@ -135,6 +150,7 @@ async function processDueReminders(req) {
     ok: true,
     checked: candidates.length,
     sent: sentCount,
+    failed: failedCount,
     expired: expiredCount,
     results,
   });

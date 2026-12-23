@@ -101,7 +101,7 @@ export function BookingRow({ b, onCancel, compact }) {
             </span>
           </div>
           <div className="text-[12.5px] text-[#5f665e]">
-            {b.sub}{!compact ? ` · ${b.plan} · ${b.fee}` : ''} · {b.date}, {b.time}
+            {b.sub}{!compact ? ` · ${b.plan} · ${String(b.fee || '').replace(/\$/g, '₹')}` : ''} · {b.date}, {b.time}
           </div>
           {(b.providerPhone || b.providerEmail || (b.status === 'Upcoming' && b.meetUrl)) && (
             <div className="flex items-center gap-3 text-xs text-[#5f665e] mt-2 flex-wrap">

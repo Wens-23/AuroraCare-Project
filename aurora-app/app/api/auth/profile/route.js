@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../../lib/supabase';
 import { getSessionUser, signSession, COOKIE_NAME } from '../../../../lib/auth';
+import { validateIndianPhone } from '../../../../lib/phone';
 
 export async function PUT(req) {
   const session = getSessionUser(req);
@@ -10,11 +11,24 @@ export async function PUT(req) {
 
   const body = await req.json();
   const name = (body.name || '').trim();
-  const phone = (body.phone || '').trim();
+  const rawPhone = (body.phone || '').trim();
+  const rawEmergencyPhone = (body.emergencyContactPhone || '').trim();
 
   if (!name) {
     return NextResponse.json({ error: 'Full name is required.' }, { status: 400 });
   }
+
+  const phoneCheck = validateIndianPhone(rawPhone, { required: true });
+  if (!phoneCheck.valid) {
+    return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+  }
+
+  const emergencyPhoneCheck = validateIndianPhone(rawEmergencyPhone, { required: false });
+  if (!emergencyPhoneCheck.valid) {
+    return NextResponse.json({ error: `Emergency phone: ${emergencyPhoneCheck.error}` }, { status: 400 });
+  }
+
+  const phone = phoneCheck.formatted;
 
   const updates = {
     name,
@@ -30,7 +44,7 @@ export async function PUT(req) {
     currentMedications: (body.currentMedications || '').trim(),
     emergencyContactName: (body.emergencyContactName || '').trim(),
     emergencyContactRelation: (body.emergencyContactRelation || '').trim(),
-    emergencyContactPhone: (body.emergencyContactPhone || '').trim(),
+    emergencyContactPhone: emergencyPhoneCheck.formatted,
     address: (body.address || '').trim(),
     city: (body.city || '').trim(),
     state: (body.state || '').trim(),

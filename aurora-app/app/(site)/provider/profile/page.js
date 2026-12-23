@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useProviderAuth, useToast } from '../../../providers';
 import { TIME_OPTIONS, normalizeTimeOption } from '../../../../lib/slots';
+import { validateIndianPhone, toInrSymbol } from '../../../../lib/phone';
 
 const DAYS_OF_WEEK = [
   'Monday',
@@ -131,6 +132,12 @@ export default function ProviderProfilePage() {
       return;
     }
 
+    const phoneCheck = validateIndianPhone(form.phone, { required: false });
+    if (!phoneCheck.valid) {
+      toast(phoneCheck.error, 'bad');
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
@@ -138,9 +145,9 @@ export default function ProviderProfilePage() {
         specialty: form.specialtyOrRole,
         role: form.specialtyOrRole,
         email: form.email,
-        phone: form.phone,
+        phone: phoneCheck.formatted,
         fee: form.feeOrRate,
-        rate: form.feeOrRate,
+        rate: isDoctor ? form.feeOrRate : toInrSymbol(form.feeOrRate),
         desc: form.desc,
         exp: form.exp,
         availableFrom: form.availableFrom,
@@ -339,7 +346,7 @@ export default function ProviderProfilePage() {
 
               <div className="field">
                 <label className="text-xs font-bold text-[#5f665e]">
-                  {isDoctor ? 'Consultation Fee ($)' : 'Hourly Rate ($/hr)'}
+                  {isDoctor ? 'Consultation Fee (₹)' : 'Hourly Rate (₹/hr)'}
                 </label>
                 <input
                   name="feeOrRate"
@@ -348,7 +355,7 @@ export default function ProviderProfilePage() {
                   onChange={handleInputChange}
                   disabled={!isEditing}
                   className="w-full text-sm font-semibold rounded-lg border border-[#e6e1d4] px-3 py-2 disabled:bg-[#faf7ee]"
-                  placeholder={isDoctor ? '120' : '$45/hr'}
+                  placeholder={isDoctor ? '120' : '₹45/hr'}
                 />
               </div>
 
@@ -366,15 +373,17 @@ export default function ProviderProfilePage() {
               </div>
 
               <div className="field">
-                <label className="text-xs font-bold text-[#5f665e]">Direct Contact Phone</label>
+                <label className="text-xs font-bold text-[#5f665e]">Direct Contact Phone (+91, 10 digits)</label>
                 <input
                   name="phone"
                   type="tel"
+                  inputMode="tel"
                   value={form.phone}
                   onChange={handleInputChange}
                   disabled={!isEditing}
+                  maxLength={16}
                   className="w-full text-sm font-semibold rounded-lg border border-[#e6e1d4] px-3 py-2 disabled:bg-[#faf7ee]"
-                  placeholder="+1 (555) 234-5678"
+                  placeholder="+91 98765 43210"
                 />
               </div>
 

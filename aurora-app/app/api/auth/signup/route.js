@@ -2,17 +2,24 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { supabase } from '../../../../lib/supabase';
 import { signSession, COOKIE_NAME } from '../../../../lib/auth';
+import { validateIndianPhone } from '../../../../lib/phone';
 
 export async function POST(req) {
   const body = await req.json();
   const name = (body.name || '').trim();
   const email = (body.email || '').trim().toLowerCase();
-  const phone = (body.phone || '').trim();
+  const rawPhone = (body.phone || '').trim();
   const password = body.password || '';
 
-  if (!name || !email || !phone || !password) {
+  if (!name || !email || !rawPhone || !password) {
     return NextResponse.json({ error: 'Name, email, phone, and password are all required.' }, { status: 400 });
   }
+
+  const phoneCheck = validateIndianPhone(rawPhone, { required: true });
+  if (!phoneCheck.valid) {
+    return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+  }
+  const phone = phoneCheck.formatted;
 
   const missingRules = [];
   if (password.length < 8) missingRules.push('Password must be at least 8 characters long.');

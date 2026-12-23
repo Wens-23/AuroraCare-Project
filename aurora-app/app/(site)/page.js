@@ -117,7 +117,7 @@ export default function LandingPage() {
                     <div className="text-2xl mb-2">🧑‍⚕️</div>
                     <div className="font-bold text-[14px] text-[#121412]">In-Home Nursing</div>
                     <div className="text-xs text-[#5f665e] mt-1">Verified RNs arriving next day for wound, IV, and post-op care.</div>
-                    <div className="text-xs font-bold text-[#1e5e3a] mt-2.5">From $45/hr &rarr;</div>
+                    <div className="text-xs font-bold text-[#1e5e3a] mt-2.5">From ₹45/hr &rarr;</div>
                   </div>
                   <div className="border border-[#e6e1d4] rounded-xl p-4 bg-white hover:border-[#1e5e3a] transition">
                     <div className="text-2xl mb-2">🩺</div>
